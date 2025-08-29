@@ -1,0 +1,37 @@
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { CreateUserDto } from './dto/create-user.dto';
+import { User } from '../../generated/prisma';
+import { Prisma } from '../../generated/prisma';
+import { PrismaService } from '../prisma/prisma.service';
+import * as bcrypt from 'bcrypt';
+
+@Injectable()
+export class UsersService {
+  constructor(private readonly prismaService: PrismaService) {}
+
+  async createUser(data: CreateUserDto): Promise<Partial<User>> {
+    try {
+      return this.prismaService.user.create({
+        data: {
+          ...data,
+          password: await bcrypt.hash(data.password, 10),
+        },
+        select: {
+          id: true,
+          email: true,
+        },
+      });
+    } catch (err) {
+      if (err.code === 'P2002') {
+        throw new UnprocessableEntityException('Email already exists');
+      }
+      throw err;
+    }
+  }
+
+  async getUser(filter: Prisma.UserWhereUniqueInput) {
+    return this.prismaService.user.findUniqueOrThrow({
+      where: filter,
+    });
+  }
+}
